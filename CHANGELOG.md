@@ -2,7 +2,9 @@
 
 All notable changes to the "BrainSync Focus Timer" extension will be documented in this file.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-05
+
+0.1.6 のマーケットプレース多言語化（コマンド名・設定名）に続き、本バージョンで**実行時文字列まで含めた完全バイリンガル化**が完了したため、1.0.0 とする。
 
 ### Added
 - 実行時文字列の多言語化（`vscode.l10n.t`）: 通知メッセージ・クイックピック・ステータスバーのツールチップ・統計画面のすべてが **VS Code の表示言語に追従**するようになった。英語（既定）と日本語に対応し、それ以外の言語では英語で表示される。翻訳は `l10n/bundle.l10n.ja.json` に同梱
