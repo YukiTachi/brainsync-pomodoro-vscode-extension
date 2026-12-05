@@ -28,12 +28,12 @@ export function formatMinutes(totalMinutes: number): string {
   const hours = Math.floor(totalMinutes / 60);
   const mins = totalMinutes % 60;
   if (hours === 0) {
-    return `${mins}分`;
+    return vscode.l10n.t('{0}m', mins);
   }
   if (mins === 0) {
-    return `${hours}時間`;
+    return vscode.l10n.t('{0}h', hours);
   }
-  return `${hours}時間${mins}分`;
+  return vscode.l10n.t('{0}h {1}m', hours, mins);
 }
 
 /**
@@ -69,19 +69,32 @@ export function getWeekEnd(date: Date): Date {
 }
 
 /**
+ * 脳疲労レベルのラベルを翻訳する。
+ *
+ * NOTE: `vscode.l10n.t(level.key)` のように変数を渡すと @vscode/l10n-dev の静的抽出が
+ *       キーを拾えずバンドルから漏れるため、ここでは switch でリテラルを並べる。
+ *       戻り値の型注釈がないと網羅漏れを見落とすので string を明示する。
+ */
+function translateFatigueLabel(key: (typeof FATIGUE_LEVELS)[keyof typeof FATIGUE_LEVELS]['key']): string {
+  switch (key) {
+    case 'Good': return vscode.l10n.t('Good');
+    case 'Caution': return vscode.l10n.t('Caution');
+    case 'Warning': return vscode.l10n.t('Warning');
+    case 'Danger': return vscode.l10n.t('Danger');
+  }
+}
+
+/**
  * 脳疲労スコアのレベル情報を取得
  */
-export function getFatigueLevel(score: number) {
-  if (score <= FATIGUE_LEVELS.good.max) {
-    return FATIGUE_LEVELS.good;
-  }
-  if (score <= FATIGUE_LEVELS.caution.max) {
-    return FATIGUE_LEVELS.caution;
-  }
-  if (score <= FATIGUE_LEVELS.warning.max) {
-    return FATIGUE_LEVELS.warning;
-  }
-  return FATIGUE_LEVELS.danger;
+export function getFatigueLevel(score: number): { min: number; max: number; emoji: string; label: string } {
+  const level =
+    score <= FATIGUE_LEVELS.good.max ? FATIGUE_LEVELS.good :
+    score <= FATIGUE_LEVELS.caution.max ? FATIGUE_LEVELS.caution :
+    score <= FATIGUE_LEVELS.warning.max ? FATIGUE_LEVELS.warning :
+    FATIGUE_LEVELS.danger;
+  // 呼び出し時に翻訳する（定数に埋め込むと言語切替に追従できない）
+  return { min: level.min, max: level.max, emoji: level.emoji, label: translateFatigueLabel(level.key) };
 }
 
 /**

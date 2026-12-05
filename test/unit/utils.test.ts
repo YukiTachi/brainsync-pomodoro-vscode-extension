@@ -11,6 +11,27 @@ import {
   getFatigueLevel,
 } from '../../src/utils';
 import { FATIGUE_LEVELS } from '../../src/config';
+import { _setL10nBundle, _resetL10n } from './mocks/vscode';
+
+// 翻訳バンドル未設定時は vscode.l10n.t がソース文字列（英語）をそのまま返す。
+// 既定の期待値は英語、日本語バンドルを差し込んだケースは個別に検証する。
+const JA_BUNDLE = {
+  '{0}m': '{0}分',
+  '{0}h': '{0}時間',
+  '{0}h {1}m': '{0}時間{1}分',
+  Good: '良好',
+  Caution: 'やや注意',
+  Warning: '警戒',
+  Danger: '危険',
+};
+
+/** FATIGUE_LEVELS の定義（翻訳キー保持）から getFatigueLevel の戻り値形へ変換する */
+function expectedLevel(
+  level: { min: number; max: number; key: string; emoji: string },
+  bundle: Record<string, string> = {},
+): { min: number; max: number; emoji: string; label: string } {
+  return { min: level.min, max: level.max, emoji: level.emoji, label: bundle[level.key] ?? level.key };
+}
 
 // ============================================================
 // utils ユニットテスト
@@ -77,28 +98,46 @@ suite('utils Unit Tests', () => {
   // formatMinutes
   // ----------------------------------------------------------
   suite('formatMinutes', () => {
-    test('0分は "0分"', () => {
-      assert.strictEqual(formatMinutes(0), '0分');
+    test('0分は "0m"', () => {
+      assert.strictEqual(formatMinutes(0), '0m');
     });
 
-    test('59分は "59分"', () => {
-      assert.strictEqual(formatMinutes(59), '59分');
+    test('59分は "59m"', () => {
+      assert.strictEqual(formatMinutes(59), '59m');
     });
 
-    test('60分は "1時間"（分がゼロのときは省略）', () => {
-      assert.strictEqual(formatMinutes(60), '1時間');
+    test('60分は "1h"（分がゼロのときは省略）', () => {
+      assert.strictEqual(formatMinutes(60), '1h');
     });
 
-    test('90分は "1時間30分"', () => {
-      assert.strictEqual(formatMinutes(90), '1時間30分');
+    test('90分は "1h 30m"', () => {
+      assert.strictEqual(formatMinutes(90), '1h 30m');
     });
 
-    test('120分は "2時間"', () => {
-      assert.strictEqual(formatMinutes(120), '2時間');
+    test('120分は "2h"', () => {
+      assert.strictEqual(formatMinutes(120), '2h');
     });
 
-    test('125分は "2時間5分"', () => {
-      assert.strictEqual(formatMinutes(125), '2時間5分');
+    test('125分は "2h 5m"', () => {
+      assert.strictEqual(formatMinutes(125), '2h 5m');
+    });
+
+    // 日本語バンドルを差し込むと表示が日本語に切り替わる（実行時 l10n の回帰防止）
+    suite('日本語バンドル適用時', () => {
+      setup(() => _setL10nBundle(JA_BUNDLE));
+      teardown(() => _resetL10n());
+
+      test('0分は "0分"', () => {
+        assert.strictEqual(formatMinutes(0), '0分');
+      });
+
+      test('60分は "1時間"', () => {
+        assert.strictEqual(formatMinutes(60), '1時間');
+      });
+
+      test('90分は "1時間30分"', () => {
+        assert.strictEqual(formatMinutes(90), '1時間30分');
+      });
     });
   });
 
@@ -171,35 +210,48 @@ suite('utils Unit Tests', () => {
   // ----------------------------------------------------------
   suite('getFatigueLevel', () => {
     test('0点は good', () => {
-      assert.strictEqual(getFatigueLevel(0), FATIGUE_LEVELS.good);
+      assert.deepStrictEqual(getFatigueLevel(0), expectedLevel(FATIGUE_LEVELS.good));
     });
 
     test('境界値10点は good', () => {
-      assert.strictEqual(getFatigueLevel(10), FATIGUE_LEVELS.good);
+      assert.deepStrictEqual(getFatigueLevel(10), expectedLevel(FATIGUE_LEVELS.good));
     });
 
     test('11点は caution', () => {
-      assert.strictEqual(getFatigueLevel(11), FATIGUE_LEVELS.caution);
+      assert.deepStrictEqual(getFatigueLevel(11), expectedLevel(FATIGUE_LEVELS.caution));
     });
 
     test('20点は caution', () => {
-      assert.strictEqual(getFatigueLevel(20), FATIGUE_LEVELS.caution);
+      assert.deepStrictEqual(getFatigueLevel(20), expectedLevel(FATIGUE_LEVELS.caution));
     });
 
     test('21点は warning', () => {
-      assert.strictEqual(getFatigueLevel(21), FATIGUE_LEVELS.warning);
+      assert.deepStrictEqual(getFatigueLevel(21), expectedLevel(FATIGUE_LEVELS.warning));
     });
 
     test('30点は warning', () => {
-      assert.strictEqual(getFatigueLevel(30), FATIGUE_LEVELS.warning);
+      assert.deepStrictEqual(getFatigueLevel(30), expectedLevel(FATIGUE_LEVELS.warning));
     });
 
     test('31点は danger', () => {
-      assert.strictEqual(getFatigueLevel(31), FATIGUE_LEVELS.danger);
+      assert.deepStrictEqual(getFatigueLevel(31), expectedLevel(FATIGUE_LEVELS.danger));
     });
 
     test('最大45点は danger', () => {
-      assert.strictEqual(getFatigueLevel(45), FATIGUE_LEVELS.danger);
+      assert.deepStrictEqual(getFatigueLevel(45), expectedLevel(FATIGUE_LEVELS.danger));
+    });
+
+    // label は呼び出し時に翻訳されるため、バンドルを差し替えれば日本語になる
+    suite('日本語バンドル適用時', () => {
+      setup(() => _setL10nBundle(JA_BUNDLE));
+      teardown(() => _resetL10n());
+
+      test('各レベルの label が日本語になる', () => {
+        assert.strictEqual(getFatigueLevel(0).label, '良好');
+        assert.strictEqual(getFatigueLevel(15).label, 'やや注意');
+        assert.strictEqual(getFatigueLevel(25).label, '警戒');
+        assert.strictEqual(getFatigueLevel(40).label, '危険');
+      });
     });
   });
 });

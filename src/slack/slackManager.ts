@@ -94,6 +94,8 @@ export class SlackManager {
     // ステータスは副次。成否は slackActive に影響させない（status_expiration が保険）。
     if (cfg.get<boolean>('slackSetStatus', true)) {
       const profile = JSON.stringify({
+        // NOTE: これは UI 文言ではなく Slack へ投稿される「設定値」なので翻訳しない。
+        //       package.json の default（集中中）と一致させるためのフォールバック。
         status_text: cfg.get<string>('slackStatusText', '集中中'),
         status_emoji: cfg.get<string>('slackStatusEmoji', ':tomato:'),
         status_expiration: Math.floor(Date.now() / 1000) + remainingSec,
@@ -143,9 +145,9 @@ export class SlackManager {
 
     if (this.notifiedAuthFailure) { return; }
     this.notifiedAuthFailure = true;
-    const reconnect = 'Slack連携を設定';
+    const reconnect = vscode.l10n.t('Set up Slack integration');
     const selection = await vscode.window.showWarningMessage(
-      'Slack連携が無効です（トークンが無効か権限不足）。再設定してください。',
+      vscode.l10n.t('Slack integration is disabled (invalid token or missing scopes). Please set it up again.'),
       reconnect,
     );
     if (selection === reconnect) {

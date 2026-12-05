@@ -66,38 +66,38 @@ export class StatusBar {
 
   private setIdle(): void {
     this.item.text = '🧠 Ready';
-    this.item.tooltip = 'BrainSync Focus Timer - クリックでメニューを開く';
+    this.item.tooltip = vscode.l10n.t('BrainSync Focus Timer - click to open the menu');
     this.item.backgroundColor = undefined;
     this.item.accessibilityInformation = {
-      label: 'BrainSync タイマー待機中',
+      label: vscode.l10n.t('BrainSync timer idle'),
       role: 'button',
     };
   }
 
   private setWorking(remainingTime: number): void {
     this.item.text = `🧠 ${formatTime(remainingTime)}`;
-    this.item.tooltip = `作業中 - 残り ${formatTime(remainingTime)}`;
+    this.item.tooltip = vscode.l10n.t('Working - {0} left', formatTime(remainingTime));
     this.item.accessibilityInformation = {
-      label: `BrainSync タイマー作業中、残り${Math.ceil(remainingTime / 60)}分`,
+      label: vscode.l10n.t('BrainSync timer working, {0} minutes left', Math.ceil(remainingTime / 60)),
       role: 'button',
     };
   }
 
   private setBreaking(remainingTime: number): void {
     this.item.text = `🧠 ${formatTime(remainingTime)}`;
-    this.item.tooltip = `休憩中 - 残り ${formatTime(remainingTime)}`;
+    this.item.tooltip = vscode.l10n.t('On a break - {0} left', formatTime(remainingTime));
     this.item.accessibilityInformation = {
-      label: `BrainSync 休憩中、残り${Math.ceil(remainingTime / 60)}分`,
+      label: vscode.l10n.t('BrainSync on a break, {0} minutes left', Math.ceil(remainingTime / 60)),
       role: 'button',
     };
   }
 
   private setPaused(remainingTime: number): void {
     this.item.text = `🧠 ${formatTime(remainingTime)} ⏸`;
-    this.item.tooltip = '一時停止中 - クリックでメニューを開く';
+    this.item.tooltip = vscode.l10n.t('Paused - click to open the menu');
     this.item.backgroundColor = undefined;
     this.item.accessibilityInformation = {
-      label: `BrainSync 一時停止中、残り${Math.ceil(remainingTime / 60)}分`,
+      label: vscode.l10n.t('BrainSync paused, {0} minutes left', Math.ceil(remainingTime / 60)),
       role: 'button',
     };
   }

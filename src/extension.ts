@@ -20,6 +20,14 @@ import {
 } from './statistics';
 import { openDiagnosisPage, getTodayDateStr } from './utils';
 
+/**
+ * ステータスバーのクイックピック項目。
+ * 選択結果の判定はラベル文字列ではなく command で行うため、翻訳しても分岐が壊れない。
+ */
+interface BrainSyncQuickPickItem extends vscode.QuickPickItem {
+  command: string;
+}
+
 let timer: Timer;
 let statusBar: StatusBar;
 let focusDnd: FocusDndManager;
@@ -170,11 +178,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
       const range = await vscode.window.showQuickPick(
         [
-          { label: '今週', value: 'week' as const },
-          { label: '過去30日', value: 'month' as const },
-          { label: '全期間', value: 'all' as const },
+          { label: vscode.l10n.t('This week'), value: 'week' as const },
+          { label: vscode.l10n.t('Last 30 days'), value: 'month' as const },
+          { label: vscode.l10n.t('All time'), value: 'all' as const },
         ],
-        { placeHolder: 'エクスポート範囲を選択' }
+        { placeHolder: vscode.l10n.t('Select the export range') }
       );
 
       if (!range) {return;}
@@ -188,7 +196,7 @@ export function activate(context: vscode.ExtensionContext): void {
 
       if (uri) {
         await vscode.workspace.fs.writeFile(uri, Buffer.from(csv, 'utf-8'));
-        vscode.window.showInformationMessage('統計データをエクスポートしました');
+        vscode.window.showInformationMessage(vscode.l10n.t('Exported your statistics'));
       }
     })
   );
@@ -196,15 +204,17 @@ export function activate(context: vscode.ExtensionContext): void {
   // 統計リセット
   context.subscriptions.push(
     vscode.commands.registerCommand('brainsync.resetStats', async () => {
+      // 選択結果はラベル文字列で判定するため、渡した値と同じ変数を比較に使う
+      const resetLabel = vscode.l10n.t('Reset');
       const confirm = await vscode.window.showWarningMessage(
-        '統計データをすべてリセットしますか？この操作は元に戻せません。',
+        vscode.l10n.t('Reset all statistics? This cannot be undone.'),
         { modal: true },
-        'リセット',
+        resetLabel,
       );
 
-      if (confirm === 'リセット') {
+      if (confirm === resetLabel) {
         await storage.resetStatistics();
-        vscode.window.showInformationMessage('統計データをリセットしました');
+        vscode.window.showInformationMessage(vscode.l10n.t('Statistics have been reset'));
       }
     })
   );
@@ -214,7 +224,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('brainsync.disableDnd', async () => {
       await focusDnd.forceDisable();
-      vscode.window.showInformationMessage('通知抑制（Do Not Disturb）を解除しました');
+      vscode.window.showInformationMessage(vscode.l10n.t('Do Not Disturb has been turned off'));
     })
   );
 
@@ -222,7 +232,7 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('brainsync.connectSlack', async () => {
       const token = await vscode.window.showInputBox({
-        prompt: 'Slack User OAuth Token（xoxp-...）を貼り付けてください',
+        prompt: vscode.l10n.t('Paste your Slack User OAuth Token (xoxp-...)'),
         password: true,
         ignoreFocusOut: true,
         placeHolder: 'xoxp-...',
@@ -233,7 +243,9 @@ export function activate(context: vscode.ExtensionContext): void {
       const slackClient = new HttpsSlackClient();
       const res = await slackClient.call('auth.test', token);
       if (!res.ok) {
-        vscode.window.showErrorMessage(`Slackトークンの検証に失敗しました（${res.error ?? 'unknown'}）`);
+        vscode.window.showErrorMessage(
+          vscode.l10n.t('Failed to verify the Slack token ({0})', res.error ?? 'unknown'),
+        );
         return;
       }
 
@@ -243,7 +255,10 @@ export function activate(context: vscode.ExtensionContext): void {
       // ヘッダが取得できない環境ではスコープ検証をスキップ（実行時 missing_scope で二重防御）
       if (scopes.size > 0 && missing.length > 0) {
         vscode.window.showErrorMessage(
-          `必要な権限が不足しています: ${missing.join(', ')}。Slack App の User Token Scopes を確認してください。`
+          vscode.l10n.t(
+            'Missing required scopes: {0}. Check the User Token Scopes of your Slack App.',
+            missing.join(', '),
+          ),
         );
         return;
       }
@@ -251,7 +266,7 @@ export function activate(context: vscode.ExtensionContext): void {
       await context.secrets.store(SLACK_TOKEN_KEY, token);
       slack.resetAuthFailureFlag();
       const team = typeof res.team === 'string' ? res.team : 'Slack';
-      vscode.window.showInformationMessage(`${team} として接続しました`);
+      vscode.window.showInformationMessage(vscode.l10n.t('Connected as {0}', team));
       // 既に作業中なら即座に反映
       void slack.syncForState(timer.getState(), timer.getRemainingTime());
     })
@@ -262,7 +277,7 @@ export function activate(context: vscode.ExtensionContext): void {
     vscode.commands.registerCommand('brainsync.disconnectSlack', async () => {
       await slack.forceClear();
       await context.secrets.delete(SLACK_TOKEN_KEY);
-      vscode.window.showInformationMessage('Slack連携を解除しました');
+      vscode.window.showInformationMessage(vscode.l10n.t('Slack integration has been disconnected'));
     })
   );
 
@@ -280,27 +295,28 @@ export function activate(context: vscode.ExtensionContext): void {
   context.subscriptions.push(
     vscode.commands.registerCommand('brainsync.showQuickPick', async () => {
       const state = timer.getState();
-      const items: vscode.QuickPickItem[] = [];
+      const items: BrainSyncQuickPickItem[] = [];
 
       if (state === 'idle') {
-        items.push({ label: '$(play) タイマー開始', description: '作業セッションを開始' });
+        items.push({ label: vscode.l10n.t('$(play) Start timer'), description: vscode.l10n.t('Start a work session'), command: 'brainsync.startTimer' });
       } else if (state === 'working' || state === 'breaking') {
-        items.push({ label: '$(debug-pause) 一時停止', description: 'タイマーを一時停止' });
+        items.push({ label: vscode.l10n.t('$(debug-pause) Pause'), description: vscode.l10n.t('Pause the timer'), command: 'brainsync.pauseTimer' });
       } else if (state === 'paused') {
-        items.push({ label: '$(play) 再開', description: 'タイマーを再開' });
+        // 再開も startTimer（内部で togglePause される）
+        items.push({ label: vscode.l10n.t('$(play) Resume'), description: vscode.l10n.t('Resume the timer'), command: 'brainsync.startTimer' });
       }
 
       if (state !== 'idle') {
-        items.push({ label: '$(refresh) リセット', description: 'タイマーをリセット' });
+        items.push({ label: vscode.l10n.t('$(refresh) Reset'), description: vscode.l10n.t('Reset the timer'), command: 'brainsync.resetTimer' });
       }
 
       if (state === 'breaking' || (state === 'paused' && timer.getTimerData().previousState === 'breaking')) {
-        items.push({ label: '$(debug-step-over) 休憩をスキップ', description: '休憩をスキップして作業開始' });
+        items.push({ label: vscode.l10n.t('$(debug-step-over) Skip the break'), description: vscode.l10n.t('Skip the break and start working'), command: 'brainsync.skipBreak' });
       }
 
       items.push(
-        { label: '$(graph) 統計を表示', description: '統計画面を開く' },
-        { label: '$(gear) 設定', description: '設定画面を開く' },
+        { label: vscode.l10n.t('$(graph) View statistics'), description: vscode.l10n.t('Open the statistics panel'), command: 'brainsync.viewStats' },
+        { label: vscode.l10n.t('$(gear) Settings'), description: vscode.l10n.t('Open the settings panel'), command: 'brainsync.settings' },
       );
 
       const selection = await vscode.window.showQuickPick(items, {
@@ -309,20 +325,9 @@ export function activate(context: vscode.ExtensionContext): void {
 
       if (!selection) {return;}
 
-      const label = selection.label;
-      if (label.includes('タイマー開始') || label.includes('再開')) {
-        vscode.commands.executeCommand('brainsync.startTimer');
-      } else if (label.includes('一時停止')) {
-        vscode.commands.executeCommand('brainsync.pauseTimer');
-      } else if (label.includes('リセット')) {
-        vscode.commands.executeCommand('brainsync.resetTimer');
-      } else if (label.includes('休憩をスキップ')) {
-        vscode.commands.executeCommand('brainsync.skipBreak');
-      } else if (label.includes('統計を表示')) {
-        vscode.commands.executeCommand('brainsync.viewStats');
-      } else if (label.includes('設定')) {
-        vscode.commands.executeCommand('brainsync.settings');
-      }
+      // ラベル文字列ではなく command メタデータで分岐する。
+      // ラベルを翻訳しても分岐が壊れない（docs/runtime-l10n-plan.md §4-2）。
+      vscode.commands.executeCommand(selection.command);
     })
   );
 

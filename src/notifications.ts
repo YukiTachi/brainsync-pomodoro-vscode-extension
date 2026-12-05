@@ -53,32 +53,41 @@ export class NotificationManager {
     const isLongBreakDue = currentSetIndex > longBreakInterval;
     const workDuration = session.duration;
 
+    // NOTE: 選択結果はラベル文字列で判定するため、通知に渡した値と同じ変数を比較に使う。
+    //       翻訳済み文字列をリテラルで再掲すると言語切替で分岐が壊れる。
     if (isLongBreakDue) {
       // 4セット完了
       const level = getFatigueLevel(fatigueScore);
-      const breakLabel = `${timerConfig.longBreak}分休憩する`;
+      const breakLabel = vscode.l10n.t('Take a {0}-minute break', timerConfig.longBreak);
+      const diagnosisLabel = vscode.l10n.t('Get a detailed assessment');
       const selection = await vscode.window.showInformationMessage(
-        `🌟 ${longBreakInterval}セット完了！素晴らしい！\n推定脳疲労スコア: ${fatigueScore}点 ${level.emoji}`,
+        vscode.l10n.t(
+          '🌟 {0} sets complete! Great work!\nEstimated brain fatigue score: {1} {2}',
+          longBreakInterval,
+          fatigueScore,
+          level.emoji,
+        ),
         breakLabel,
-        '詳しい診断を受ける',
+        diagnosisLabel,
       );
 
       if (selection === breakLabel) {
         this.callbacks.onStartBreak(true);
-      } else if (selection === '詳しい診断を受ける') {
+      } else if (selection === diagnosisLabel) {
         openDiagnosisPage('session_complete');
       }
     } else {
-      const breakLabel = `${timerConfig.shortBreak}分休憩する`;
+      const breakLabel = vscode.l10n.t('Take a {0}-minute break', timerConfig.shortBreak);
+      const skipLabel = vscode.l10n.t('Skip the break');
       const selection = await vscode.window.showInformationMessage(
-        `🎉 お疲れ様でした！${workDuration}分の集中、完了しました`,
+        vscode.l10n.t('🎉 Nice work! You focused for {0} minutes', workDuration),
         breakLabel,
-        '休憩をスキップ',
+        skipLabel,
       );
 
       if (selection === breakLabel) {
         this.callbacks.onStartBreak(false);
-      } else if (selection === '休憩をスキップ') {
+      } else if (selection === skipLabel) {
         this.callbacks.onSkipBreak();
       }
     }
@@ -93,15 +102,17 @@ export class NotificationManager {
     const config = getNotificationConfig();
     if (!config.enabled) {return;}
 
+    const startLabel = vscode.l10n.t('Start');
+    const extendLabel = vscode.l10n.t('Break a little longer');
     const selection = await vscode.window.showInformationMessage(
-      '⚡ リフレッシュできましたか？\n次のセッションを始めましょう',
-      '開始する',
-      'もう少し休憩',
+      vscode.l10n.t('⚡ Feeling refreshed?\nLet\'s start the next session'),
+      startLabel,
+      extendLabel,
     );
 
-    if (selection === '開始する') {
+    if (selection === startLabel) {
       this.callbacks.onStartWork();
-    } else if (selection === 'もう少し休憩') {
+    } else if (selection === extendLabel) {
       this.callbacks.onExtendBreak();
     }
   }
@@ -139,13 +150,18 @@ export class NotificationManager {
     if (!notifConfig.enabled) {return;}
 
     const level = getFatigueLevel(fatigueScore);
+    const diagnosisLabel = vscode.l10n.t('Get a detailed assessment');
     const selection = await vscode.window.showWarningMessage(
-      `⚠️ 脳疲労が蓄積しています（推定スコア: ${fatigueScore}点 ${level.emoji}）\n今日はこれ以上の作業を控え、十分な休息を取ることを推奨`,
-      '詳しい診断を受ける',
-      '閉じる',
+      vscode.l10n.t(
+        '⚠️ Brain fatigue is building up (estimated score: {0} {1})\nWe recommend stopping work for today and getting plenty of rest',
+        fatigueScore,
+        level.emoji,
+      ),
+      diagnosisLabel,
+      vscode.l10n.t('Close'),
     );
 
-    if (selection === '詳しい診断を受ける') {
+    if (selection === diagnosisLabel) {
       openDiagnosisPage('fatigue_alert');
     }
   }
@@ -183,14 +199,21 @@ export class NotificationManager {
     });
 
     const score = stats.today.fatigueScore;
-    const when = k === 1 ? '次のセット' : `あと ${k} セット`;
+    const when = k === 1 ? vscode.l10n.t('the next set') : vscode.l10n.t('{0} more sets', k);
+    const diagnosisLabel = vscode.l10n.t('Get a detailed assessment');
     const selection = await vscode.window.showWarningMessage(
-      `⚠️ このペースだと、${when}で「${fc.levelLabel}」（${fc.threshold}点）に達します（現在 ${score}点）`,
-      '詳しい診断を受ける',
-      '閉じる',
+      vscode.l10n.t(
+        '⚠️ At this pace, you will reach "{0}" ({1} points) in {2} (currently {3} points)',
+        fc.levelLabel,
+        fc.threshold,
+        when,
+        score,
+      ),
+      diagnosisLabel,
+      vscode.l10n.t('Close'),
     );
 
-    if (selection === '詳しい診断を受ける') {
+    if (selection === diagnosisLabel) {
       openDiagnosisPage('fatigue_forecast');
     }
   }
