@@ -626,17 +626,17 @@ suite('脳疲労スコアの先読み', () => {
       const r6 = describeForecast(forecastStats(6, 8, 6), 15, 2);
       const r7 = describeForecast(forecastStats(7, 8, 7), 15, 2);
       const r8 = describeForecast(forecastStats(8, 8, 8), 15, 2);
-      assert.deepStrictEqual(r6, { kind: 'reach', k: 2, threshold: 15, levelLabel: 'やや注意' });
-      assert.deepStrictEqual(r7, { kind: 'reach', k: 1, threshold: 15, levelLabel: 'やや注意' });
+      assert.deepStrictEqual(r6, { kind: 'reach', k: 2, threshold: 15, levelLabel: 'Caution' });
+      assert.deepStrictEqual(r7, { kind: 'reach', k: 1, threshold: 15, levelLabel: 'Caution' });
       assert.strictEqual(r8, null, '閾値以上は既存アラートの領分');
     });
 
-    test('閾値 21 では levelLabel が「警戒」', () => {
+    test('閾値 21 では levelLabel が Warning', () => {
       // 今日 9(+5) + 週 59(+10) = 現在 15、+1 で 今日 10(+10) + 週 60(+15) = 25 ≥ 21 → k=1
       const stats = forecastStats(9, 0, 5);
       stats.week.totalSessions = 59;
       const r = describeForecast(stats, 21, 2);
-      assert.deepStrictEqual(r, { kind: 'reach', k: 1, threshold: 21, levelLabel: '警戒' });
+      assert.deepStrictEqual(r, { kind: 'reach', k: 1, threshold: 21, levelLabel: 'Warning' });
     });
 
     test('到達しないが +1 で上昇する場合は projection', () => {

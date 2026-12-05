@@ -129,11 +129,14 @@ export const UTM_PARAMS = {
   medium: 'extension',
 } as const;
 
+// NOTE: label は表示言語に追従させるため、ここでは翻訳キー（英語）だけを持つ。
+//       実際の表示文字列は utils.getFatigueLevel() が呼び出し時に vscode.l10n.t で解決する。
+//       定数に翻訳済み文字列を入れると、モジュール読み込み時に言語が固定されてしまう。
 export const FATIGUE_LEVELS = {
-  good: { min: 0, max: 10, label: '良好', emoji: '🟢' },
-  caution: { min: 11, max: 20, label: 'やや注意', emoji: '🟡' },
-  warning: { min: 21, max: 30, label: '警戒', emoji: '🟠' },
-  danger: { min: 31, max: 45, label: '危険', emoji: '🔴' },
+  good: { min: 0, max: 10, key: 'Good', emoji: '🟢' },
+  caution: { min: 11, max: 20, key: 'Caution', emoji: '🟡' },
+  warning: { min: 21, max: 30, key: 'Warning', emoji: '🟠' },
+  danger: { min: 31, max: 45, key: 'Danger', emoji: '🔴' },
 } as const;
 
 export const MAX_HISTORY_RECORDS = 1000;

@@ -15,6 +15,15 @@ A Pomodoro timer for engineers that estimates brain fatigue
 
 BrainSync Focus Timer works in any VS Code compatible editor.
 
+## Language
+
+Everything the extension shows — commands, settings, notifications and the statistics
+panel — follows your editor's display language. English and Japanese are supported;
+other languages fall back to English.
+
+To switch, run **Configure Display Language** from the Command Palette, pick a language
+and reload the window.
+
 ## Features
 
 - 🧠 **30-minute focus + 5-minute break** (customizable: 15–60 minutes)

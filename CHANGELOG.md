@@ -2,6 +2,19 @@
 
 All notable changes to the "BrainSync Focus Timer" extension will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- 実行時文字列の多言語化（`vscode.l10n.t`）: 通知メッセージ・クイックピック・ステータスバーのツールチップ・統計画面のすべてが **VS Code の表示言語に追従**するようになった。英語（既定）と日本語に対応し、それ以外の言語では英語で表示される。翻訳は `l10n/bundle.l10n.ja.json` に同梱
+- 統計画面の曜日名・日付を `Intl` で表示言語に合わせて整形（ja: 10月10日 / en: October 10）
+- 翻訳バンドルの整合性を検証するユニットテスト（キー集合の一致、プレースホルダの一致、`src/` に日本語リテラルが残っていないこと、`l10n.t` へのテンプレートリテラル禁止）
+- `npm run l10n:export`: ソースから翻訳キーを再抽出するスクリプト
+
+### Changed
+- クイックピックの選択判定をラベル文字列から `command` メタデータに変更（ラベルを翻訳しても分岐が壊れないようにするため）
+- `FATIGUE_LEVELS` は表示文字列ではなく翻訳キー（`Good` / `Caution` / `Warning` / `Danger`）を保持し、ラベルは `getFatigueLevel()` 呼び出し時に解決するようにした（定数に翻訳済み文字列を入れるとモジュール読み込み時に言語が固定されてしまうため）
+- Slack のステータス文字列（`brainsync.slackStatusText`）は Slack へ投稿される**設定値**のため翻訳対象外とし、既定値は従来どおり「集中中」のまま（任意の文字列に変更可能）
+
 ## [0.1.7] - 2026-10-10
 
 ### Added

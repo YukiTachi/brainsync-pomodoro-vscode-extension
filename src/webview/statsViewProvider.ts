@@ -26,7 +26,7 @@ export class StatsViewProvider {
 
     this.panel = vscode.window.createWebviewPanel(
       'brainSyncStats',
-      'BrainSync 統計',
+      vscode.l10n.t('BrainSync Statistics'),
       vscode.ViewColumn.One,
       {
         enableScripts: true,
@@ -73,6 +73,9 @@ export class StatsViewProvider {
   // ============================================================
 
   private getHtml(webview: vscode.Webview, stats: Statistics): string {
+    // WebView 内では vscode.l10n.t が使えないため、拡張ホスト側で翻訳して HTML に埋め込む
+    // （docs/runtime-l10n-plan.md §4-3）。日付・曜日は Intl に表示言語を渡して整える。
+    const locale = vscode.env.language || 'en';
     const fatigueLevel = getFatigueLevel(stats.today.fatigueScore);
     const weekFatigueLevel = getFatigueLevel(stats.week.fatigueScore);
 
@@ -85,24 +88,27 @@ export class StatsViewProvider {
     if (forecastCfg.enabled) {
       const forecast = describeForecast(stats, alertCfg.threshold, forecastCfg.lookahead);
       if (forecast && forecast.kind === 'reach') {
-        const when = forecast.k === 1 ? '次のセット' : `あと ${forecast.k} セット`;
-        forecastHtml = `<div class="fatigue-forecast">⚠️ ${when}で「${forecast.levelLabel}」（${forecast.threshold}点）に達します</div>`;
+        const when = forecast.k === 1
+          ? vscode.l10n.t('the next set')
+          : vscode.l10n.t('{0} more sets', forecast.k);
+        forecastHtml = `<div class="fatigue-forecast">⚠️ ${vscode.l10n.t('You will reach "{0}" ({1} points) in {2}', forecast.levelLabel, forecast.threshold, when)}</div>`;
       } else if (forecast && forecast.kind === 'projection') {
         const lvl = getFatigueLevel(forecast.score);
-        forecastHtml = `<div class="fatigue-forecast" style="color: ${this.getFatigueColor(forecast.score)}">次のセット後の予測: ${forecast.score}点 ${lvl.emoji} ${lvl.label}</div>`;
+        forecastHtml = `<div class="fatigue-forecast" style="color: ${this.getFatigueColor(forecast.score)}">${vscode.l10n.t('Projection after the next set: {0} points {1} {2}', forecast.score, lvl.emoji, lvl.label)}</div>`;
       }
     }
 
     // 週間トレンドのバーチャート
     const maxSessions = Math.max(...stats.week.dailyStats.map((d) => d.sessions), 1);
-    const dayNames = ['月', '火', '水', '木', '金', '土', '日'];
+    // 曜日名はバンドルではなく Intl で表示言語に合わせる（dailyStats[0] は月曜固定）
+    const dayNames = getWeekdayShortNames(locale);
     const today = new Date().toISOString().split('T')[0];
 
     const trendBars = stats.week.dailyStats
       .map((day, i) => {
         const width = maxSessions > 0 ? Math.round((day.sessions / maxSessions) * 100) : 0;
         const isToday = day.date === today;
-        const todayLabel = isToday ? ' (今日)' : '';
+        const todayLabel = isToday ? ` (${vscode.l10n.t('today')})` : '';
         return `
           <div class="trend-row">
             <span class="trend-day">${dayNames[i]}</span>
@@ -114,15 +120,15 @@ export class StatsViewProvider {
       })
       .join('');
 
-    // 今日の日付表示
-    const todayDate = new Date();
-    const dateDisplay = `${todayDate.getMonth() + 1}月${todayDate.getDate()}日`;
+    // 今日の日付表示も Intl に任せる（ja: 10月10日 / en: October 10）
+    const dateDisplay = new Intl.DateTimeFormat(locale, { month: 'long', day: 'numeric' })
+      .format(new Date());
 
     // アドバイス生成
     const advices = this.generateAdvices(stats);
 
     return `<!DOCTYPE html>
-<html lang="ja">
+<html lang="${locale}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -132,7 +138,7 @@ export class StatsViewProvider {
     script-src 'unsafe-inline';
     img-src ${webview.cspSource} https:;
   ">
-  <title>BrainSync 統計</title>
+  <title>${vscode.l10n.t('BrainSync Statistics')}</title>
   <style>
     :root {
       --bg-primary: var(--vscode-editor-background);
@@ -241,8 +247,9 @@ export class StatsViewProvider {
     }
 
     .trend-day {
-      width: 2rem;
+      width: 2.75rem;
       font-weight: bold;
+      white-space: nowrap;
     }
 
     .trend-bar-container {
@@ -315,74 +322,74 @@ export class StatsViewProvider {
   </style>
 </head>
 <body>
-  <h1>🧠 BrainSync 統計</h1>
+  <h1>🧠 ${vscode.l10n.t('BrainSync Statistics')}</h1>
 
   <div class="section">
-    <div class="section-title">📅 今日の記録 (${dateDisplay})</div>
+    <div class="section-title">📅 ${vscode.l10n.t("Today's record")} (${dateDisplay})</div>
     <div class="stat-row">
-      <span class="stat-label">完了セット数</span>
-      <span class="stat-value">${stats.today.sessions}セット</span>
+      <span class="stat-label">${vscode.l10n.t('Completed sets')}</span>
+      <span class="stat-value">${vscode.l10n.t('{0} sets', stats.today.sessions)}</span>
     </div>
     <div class="stat-row">
-      <span class="stat-label">合計集中時間</span>
+      <span class="stat-label">${vscode.l10n.t('Total focus time')}</span>
       <span class="stat-value">${formatMinutes(stats.today.totalFocusTime)}</span>
     </div>
     <div class="stat-row">
-      <span class="stat-label">中断回数</span>
-      <span class="stat-value">${stats.today.interruptedSessions}回</span>
+      <span class="stat-label">${vscode.l10n.t('Interruptions')}</span>
+      <span class="stat-value">${vscode.l10n.t('{0} times', stats.today.interruptedSessions)}</span>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-title">📊 今週の記録 (${stats.week.weekStart || '--'} ～ ${stats.week.weekEnd || '--'})</div>
+    <div class="section-title">📊 ${vscode.l10n.t("This week's record")} (${stats.week.weekStart || '--'} - ${stats.week.weekEnd || '--'})</div>
     <div class="stat-row">
-      <span class="stat-label">完了セット数</span>
-      <span class="stat-value">${stats.week.totalSessions}セット</span>
+      <span class="stat-label">${vscode.l10n.t('Completed sets')}</span>
+      <span class="stat-value">${vscode.l10n.t('{0} sets', stats.week.totalSessions)}</span>
     </div>
     <div class="stat-row">
-      <span class="stat-label">合計集中時間</span>
+      <span class="stat-label">${vscode.l10n.t('Total focus time')}</span>
       <span class="stat-value">${formatMinutes(stats.week.totalFocusTime)}</span>
     </div>
     <div class="stat-row">
-      <span class="stat-label">平均</span>
-      <span class="stat-value">${stats.week.dailyAverage}セット/日</span>
+      <span class="stat-label">${vscode.l10n.t('Daily average')}</span>
+      <span class="stat-value">${vscode.l10n.t('{0} sets/day', stats.week.dailyAverage)}</span>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-title">🧠 推定脳疲労スコア</div>
+    <div class="section-title">🧠 ${vscode.l10n.t('Estimated brain fatigue score')}</div>
     <div class="fatigue-score" style="color: ${this.getFatigueColor(stats.today.fatigueScore)}">
-      ${fatigueLevel.emoji} ${stats.today.fatigueScore}点
+      ${fatigueLevel.emoji} ${vscode.l10n.t('{0} points', stats.today.fatigueScore)}
     </div>
     <div class="fatigue-label">${fatigueLevel.label}</div>
     ${forecastHtml}
 
     <div class="diagnosis-note">
-      💡 この推定は作業時間から算出した簡易的なものです。より詳しい診断で正確な状態を把握しましょう。
+      💡 ${vscode.l10n.t('This is a rough estimate based on your work time. Take the full assessment for a more accurate picture.')}
     </div>
 
     <div class="button-container">
-      <button class="btn btn-primary" onclick="sendMessage('openDiagnosis')" aria-label="詳しい脳疲労診断を受ける">
-        詳しい診断を受ける
+      <button class="btn btn-primary" onclick="sendMessage('openDiagnosis')" aria-label="${vscode.l10n.t('Take the detailed brain fatigue assessment')}">
+        ${vscode.l10n.t('Get a detailed assessment')}
       </button>
     </div>
   </div>
 
   <div class="section">
-    <div class="section-title">💡 アドバイス</div>
+    <div class="section-title">💡 ${vscode.l10n.t('Advice')}</div>
     <ul class="advice-list">
       ${advices.map((a) => `<li>${a}</li>`).join('')}
     </ul>
   </div>
 
   <div class="section">
-    <div class="section-title">📈 週間トレンド</div>
+    <div class="section-title">📈 ${vscode.l10n.t('Weekly trend')}</div>
     ${trendBars}
   </div>
 
   <div class="button-container">
     <button class="btn btn-secondary" onclick="sendMessage('exportData')">
-      データをエクスポート
+      ${vscode.l10n.t('Export data')}
     </button>
   </div>
 
@@ -408,15 +415,15 @@ export class StatsViewProvider {
     const score = stats.today.fatigueScore;
 
     if (stats.today.sessions >= 8) {
-      advices.push('今日は十分に作業しました。これ以上は控えましょう');
+      advices.push(vscode.l10n.t('You have worked enough today. Consider stopping here.'));
     }
 
     if (score >= 21) {
-      advices.push('睡眠時間を30分延長することを推奨');
+      advices.push(vscode.l10n.t('We recommend sleeping 30 minutes longer'));
     }
 
     if (stats.today.interruptedSessions > stats.today.sessions * 0.3) {
-      advices.push('集中力が低下気味です。環境を整えましょう');
+      advices.push(vscode.l10n.t('Your focus is slipping. Try tidying up your environment.'));
     }
 
     const breakRate =
@@ -424,18 +431,30 @@ export class StatsViewProvider {
         ? stats.today.totalBreakTime / (stats.today.sessions * 5)
         : 1;
     if (breakRate < 0.5 && stats.today.sessions > 0) {
-      advices.push('こまめな休憩を取りましょう');
+      advices.push(vscode.l10n.t('Take short breaks more often'));
     }
 
-    advices.push('こまめな水分補給を忘れずに');
+    advices.push(vscode.l10n.t('Remember to stay hydrated'));
 
     if (stats.week.totalSessions > 0) {
       const remaining = Math.max(0, 8 - stats.today.sessions);
       if (remaining > 0) {
-        advices.push(`今日の推奨残りセット数: ${remaining}セット以内`);
+        advices.push(vscode.l10n.t('Recommended sets left today: {0} or fewer', remaining));
       }
     }
 
     return advices.slice(0, 4); // 最大4つ
   }
+}
+
+/**
+ * 月曜始まりの曜日短縮名を表示言語で取得する。
+ * stats.week.dailyStats[0] は月曜固定なので、既知の月曜（2024-01-01 UTC）から7日分を生成する。
+ */
+function getWeekdayShortNames(locale: string): string[] {
+  const fmt = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
+  const mondayUtc = Date.UTC(2024, 0, 1); // 2024-01-01 は月曜
+  return Array.from({ length: 7 }, (_, i) =>
+    fmt.format(new Date(mondayUtc + i * 24 * 60 * 60 * 1000)),
+  );
 }
